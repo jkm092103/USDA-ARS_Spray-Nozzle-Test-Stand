@@ -24,6 +24,9 @@ class DAQWorker(QObject):
         int, #total steps
     )
     
+    def pressure_to_voltage(pressure):
+        return pressure / 10.0
+    
     def __init__(self, pressureSteps, save_path, holdTime = 5, tolerance = 2.25): 
         super().__init__()
         
@@ -40,12 +43,14 @@ class DAQWorker(QObject):
         self.status.emit("Initializing DAQ...")
         logger = CSVLogger(self.save_path)
         
-        with nidaqmx.Task() as ai_task, nidaqmx.Task() as do_task:
+        with nidaqmx.Task() as ai_task, nidaqmx.Task() as ao_task, nidaqmx.Task() as do_task:
             ai_task.ai_channels.add_ai_voltage_chan("Dev1/ai0") #Flow
             ai_task.ai_channels.add_ai_voltage_chan("Dev1/ai1") #Temperature
             ai_task.ai_channels.add_ai_voltage_chan("Dev1/ai2") #Pressure
             
             ai_task.timing.cfg_samp_clk_timing(rate = 100, sample_mode=AcquisitionType.CONTINUOUS, samps_per_chan=10)
+            
+            ao_task.ao_channels.add_ao_voltage_chan("Dev1/ao0")
             
             time.sleep(0.5) #Wait a bit before turning motor on...
             self.status.emit("Starting Motor...")
