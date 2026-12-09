@@ -66,6 +66,8 @@ class LiveTestPage(QWidget):
         self.tempLabel = QLabel("Temperature: -- °C")
         self.tempLabel.setStyleSheet("font-size: 18px; font-weight: bold;")
         self.elapsedLabel = QLabel("Elapsed Time: -- s")
+        self.qb2xFeedbackLabel = QLabel("QB2X Feedback: -- PSI")
+        self.qb2xFeedbackLabel.setStyleSheet("font-size: 21px; font-weight: bold; color: darkblue;")
         
         statusGroup = QGroupBox("Live Test Data")
         
@@ -75,6 +77,7 @@ class LiveTestPage(QWidget):
         statusLayout.addWidget(self.flowLabel, 0, 1)
         statusLayout.addWidget(self.tempLabel, 1, 0)
         statusLayout.addWidget(self.elapsedLabel, 2, 0)
+        statusLayout.addWidget(self.qb2xFeedbackLabel, 1, 1)
         statusGroup.setLayout(statusLayout)
         testLayout.addWidget(statusGroup)
         
@@ -83,7 +86,17 @@ class LiveTestPage(QWidget):
         self.pressurePlot.setTitle("<span style='font-size:20pt; font-weight:bold;'>Pressure</span>")
         self.pressurePlot.setLabel("left", "Pressure", "PSI")
         self.pressurePlot.setLabel("bottom", "Time", "s")
-        self.pressureCurve = (self.pressurePlot.plot(pen=pyqtgraph.mkPen("r", width = 3)))
+        self.pressureCurve = self.pressurePlot.plot(
+            name="Nozzle Pressure",
+            pen=pyqtgraph.mkPen(color=(220, 40, 40, 255), width=3)
+        )
+        
+        self.qb2xPressureCurve = self.pressurePlot.plot(
+            name="QB2X Feedback",
+            pen=pyqtgraph.mkPen(color=(40, 90, 220, 90), width=2)
+        )
+        
+        self.pressurePlot.addLegend()
         
         #self.pressureSetpointLine = (pyqtgraph.InfiniteLine(angle = 0, movable = False))
         self.pressureSP_Lines = []
@@ -122,6 +135,7 @@ class LiveTestPage(QWidget):
         self.timeData = deque(maxlen=1000)
         self.pressureData = deque(maxlen=1000)
         self.flowData = deque(maxlen=1000)
+        self.qb2xPressureData = deque(maxlen=1000)
     
     def setPressureSteps(self, pressureSteps):
         for pressure in pressureSteps:
@@ -153,10 +167,11 @@ class LiveTestPage(QWidget):
         )
         self.highlightStep(stepNumber - 1)
     
-    def updateLiveData(self, pressure, flow, temperature, elapsed):
+    def updateLiveData(self, pressure, flow, temperature, elapsed, feedback_pressure):
         self.timeData.append(elapsed)
         self.pressureData.append(pressure)
         self.flowData.append(flow)
+        self.qb2xPressureData.append(feedback_pressure)
         
         if flow > self.currentMaxFlow:
             self.currentMaxFlow = flow
@@ -167,15 +182,20 @@ class LiveTestPage(QWidget):
         self.flowLabel.setText(f"Flow: {flow:.2f} GPM")
         self.tempLabel.setText(f"Temperature: {temperature:.1f} °C")
         self.elapsedLabel.setText(f"Elapsed Time: {elapsed:.1f} s")
+        self.qb2xFeedbackLabel.setText(f"QB2X Feedback: {feedback_pressure:.1f} PSI")
         
         self.pressureCurve.setData(list(self.timeData), list(self.pressureData))
-
+        self.qb2xPressureCurve.setData(list(self.timeData), list(self.qb2xPressureData))
         self.flowCurve.setData(list(self.timeData), list(self.flowData))
         
     def resetData(self):
         self.timeData.clear()
         self.pressureData.clear()
         self.flowData.clear()
+        self.qb2xPressureData.clear()
+        self.qb2xPressureCurve.clear()
+        
+        self.qb2xFeedbackLabel.setText("QB2X Feedback: -- PSI")
         
         for line in self.pressureSP_Lines:
             self.pressurePlot.removeItem(line) 

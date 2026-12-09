@@ -9,12 +9,17 @@ from daqWorker import DAQWorker
 from gui.liveTestPage import LiveTestPage
 from gui.TestResultsPage import TestResultsPage
 
+PID_KP = 0.0 #0.01
+PID_KI = 0.0 #0.01
+PID_KD = 0.0
+
 class userInputApp(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Flow Rate Test App")
         self.setStyleSheet("background-color: white;")
         self.liveTestPage = LiveTestPage()
+        self.liveTestPage.stopRequested.connect(self.stopTest)
         self.resultsPage = TestResultsPage()
         self.resultsPage.newTestRequested.connect(self.returnToInputPage)
         
@@ -190,7 +195,7 @@ class userInputApp(QWidget):
             return
         
         if self.lowPress > self.highPress:
-            QMessageBox().critical(self, "Pressure Input Error", "Lowest pressure setpoint must be greater than highest pressure setpoint.")
+            QMessageBox().critical(self, "Pressure Input Error", "Lowest pressure setpoint must be less than or equal to the highest pressure setpoint.")
             return
         
         for press in [self.lowPress, self.highPress, self.increment]:
@@ -249,13 +254,10 @@ class userInputApp(QWidget):
             print(f"DAQ detection error: {e}")
             return False
     
-    def updateStatus(self, message):
-        self.statusLabel.setText(message)
-    
     def beginTest(self):
-        #if not self.checkDAQConnected():
-           # QMessageBox.critical(self, "DAQ Not Found", "No NI-DAQmx hardware was detected.\n\nPlease plug in the test stand and try again.")
-           # return
+        if not self.checkDAQConnected():
+            QMessageBox.critical(self, "DAQ Not Found", "No NI-DAQmx hardware was detected.\n\nPlease plug in the test stand and try again.")
+            return
         
         filename = self.filenameInput.text()
         if not filename.endswith(".csv"):
@@ -275,7 +277,7 @@ class userInputApp(QWidget):
 
         
         self.thread = QThread()
-        self.worker = DAQWorker(self.pressureSteps, self.savePath)
+        self.worker = DAQWorker(self.pressureSteps, self.savePath, kp=PID_KP, ki=PID_KI, kd=PID_KD)
         self.worker.moveToThread(self.thread)
         
         self.thread.started.connect(self.worker.run)
@@ -291,7 +293,6 @@ class userInputApp(QWidget):
         
         self.worker.fault.connect(self.showFault)
         
-        self.liveTestPage.stopRequested.connect(self.stopTest)
         self.worker.dataUpdated.connect(self.liveTestPage.updateLiveData)
         
         #self.liveTestPage.pressureSetpointLine.setPos(self.pressureSP)
@@ -326,7 +327,8 @@ class userInputApp(QWidget):
             "time": list(self.liveTestPage.timeData),
             "pressure": list(self.liveTestPage.pressureData),
             "flow": list(self.liveTestPage.flowData),
-            "pressureSteps": self.pressureSteps
+            "pressureSteps": self.pressureSteps,
+            "qb2xPressure": list(self.liveTestPage.qb2xPressureData)
         }
         
         print("testFinished() called.")
